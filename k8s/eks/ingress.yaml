@@ -1,0 +1,25 @@
+# EKS version: the AWS Load Balancer Controller turns this Ingress into an internet-facing ALB
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: resume-agent
+  namespace: resume-agent
+  labels:
+    app: resume-agent
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internet-facing        # public ALB (internal = VPC only)
+    alb.ingress.kubernetes.io/target-type: ip                # route straight to pod IPs, not through node ports
+    alb.ingress.kubernetes.io/healthcheck-path: /_stcore/health
+    alb.ingress.kubernetes.io/load-balancer-attributes: idle_timeout.timeout_seconds=3600   # keeps websockets and long agent replies alive
+spec:
+  ingressClassName: alb
+  rules:
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  number: 8501

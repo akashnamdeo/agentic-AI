@@ -1,0 +1,85 @@
+# ---------- Service: stable DNS name "postgres" ----------
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: resume-agent
+  labels:
+    app: resume-agent
+    component: postgres
+spec:
+  clusterIP: None              # headless: the name resolves straight to the pod IP
+  selector:
+    component: postgres        # pods with this label receive traffic
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432
+---
+# ---------- StatefulSet: Postgres pod with its own volume ----------
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: resume-agent
+  labels:
+    app: resume-agent
+    component: postgres
+spec:
+  serviceName: postgres        # the headless Service above
+  replicas: 1
+  selector:
+    matchLabels:
+      component: postgres
+  template:                    # pod template
+    metadata:
+      labels:
+        app: resume-agent
+        component: postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16
+          ports:
+            - name: postgres
+              containerPort: 5432
+          env:
+            - name: POSTGRES_USER
+              value: postgres
+            - name: POSTGRES_DB
+              value: resume_agent
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:          # from the ESO-managed Secret
+                  name: app-secrets
+                  key: POSTGRES_PASSWORD
+            - name: PGDATA             # sub-directory, avoids the lost+found folder on EBS volumes
+              value: /var/lib/postgresql/data/pgdata
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+          readinessProbe:              # ready for connections?
+            exec:
+              command: ["pg_isready", "-U", "postgres", "-d", "resume_agent"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:               # restart if it hangs
+            exec:
+              command: ["pg_isready", "-U", "postgres", "-d", "resume_agent"]
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            failureThreshold: 6
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+  volumeClaimTemplates:          # one PVC per pod, created automatically
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi

@@ -1,0 +1,5 @@
+Name: Rohan Mehta
+Email: rohan.mehta@example.com
+Experience: 4 years, ML Engineer at Datawave
+Skills: Python, SQL, Git, PyTorch, AWS, Docker, LangChain, Kubernetes
+Education: B.Tech in Computer Science

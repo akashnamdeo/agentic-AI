@@ -1,0 +1,59 @@
+# eksctl create cluster -f k8s/eks/cluster.yaml   (~15-20 min)
+# eksctl delete cluster -f k8s/eks/cluster.yaml   (as soon as you are done)
+apiVersion: eksctl.io/v1alpha5
+kind: ClusterConfig
+
+metadata:
+  name: resume-agent
+  region: ap-south-1
+  tags:
+    project: resume-agent        # cost allocation tag
+
+iam:
+  withOIDC: true                 # required for IRSA: pods get IAM roles instead of keys
+  serviceAccounts:
+    # Backend: its own S3 bucket only
+    - metadata:
+        name: backend
+        namespace: resume-agent
+      attachPolicy:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action: ["s3:ListBucket"]
+            Resource: ["arn:aws:s3:::agettic-ai"]
+          - Effect: Allow
+            Action: ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
+            Resource: ["arn:aws:s3:::agettic-ai/*"]
+    # ESO controller: may read one secret only
+    - metadata:
+        name: external-secrets
+        namespace: external-secrets
+      attachPolicy:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action: ["secretsmanager:GetSecretValue", "secretsmanager:DescribeSecret"]
+            Resource: ["arn:aws:secretsmanager:ap-south-1:*:secret:advanced-rag/app-secrets-*"]
+    # AWS Load Balancer Controller: creates ALBs from Ingress objects
+    - metadata:
+        name: aws-load-balancer-controller
+        namespace: kube-system
+      wellKnownPolicies:
+        awsLoadBalancerController: true
+
+managedNodeGroups:
+  - name: ng-1
+    instanceType: m7i-flex.large # 2 vCPU, 8 GB (Free Plan eligible; t3.medium is not)
+    minSize: 2
+    desiredCapacity: 2
+    maxSize: 3
+    volumeSize: 20
+    labels:
+      role: worker
+
+addons:
+  - name: aws-ebs-csi-driver     # provisions EBS volumes for the Postgres PVC
+    wellKnownPolicies:
+      ebsCSIController: true
+  - name: metrics-server         # CPU metrics for the HPA

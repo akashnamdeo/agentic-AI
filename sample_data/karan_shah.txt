@@ -1,0 +1,4 @@
+Name: Karan Shah
+Experience: 1 year, Data Analyst at Orbit Retail
+Skills: Python, SQL, Excel, Tableau
+Education: B.Com

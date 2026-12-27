@@ -1,0 +1,92 @@
+# EKS version: image from ECR, AWS access through IRSA (no static keys)
+# ---------- Deployment: FastAPI backend, 2 pods ----------
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: resume-agent
+  labels:
+    app: resume-agent
+    component: backend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      component: backend
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0          # never remove an old pod before a new one is ready
+      maxSurge: 1                # one extra pod during a rollout
+  template:
+    metadata:
+      labels:
+        app: resume-agent
+        component: backend
+    spec:
+      serviceAccountName: backend    # IRSA: this ServiceAccount carries the S3 IAM role (created by eksctl)
+      affinity:
+        podAntiAffinity:         # spread pods across nodes so one node failure does not take the app down
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    component: backend
+      containers:
+        - name: backend
+          image: 200355556897.dkr.ecr.ap-south-1.amazonaws.com/resume-backend:v1
+          imagePullPolicy: IfNotPresent   # use the image already on the node if present
+          ports:
+            - name: http
+              containerPort: 8000
+          envFrom:                         # every key becomes an environment variable
+            - configMapRef:
+                name: app-config           # OPENAI_MODEL, AWS_REGION, S3_BUCKET, MAX_UPLOAD_MB
+            - secretRef:
+                name: app-secrets          # OPENAI_API_KEY, DATABASE_URL (ESO -> AWS)
+          readinessProbe:                  # traffic only when Postgres and S3 are reachable
+            httpGet:
+              path: /ready
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:                   # process alive? (no DB check, or a DB outage would restart every pod)
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              memory: 1Gi
+          securityContext:
+            runAsNonRoot: true             # refuse to start as root
+            runAsUser: 1000                # the Dockerfile's 'app' user; must be numeric for runAsNonRoot
+            allowPrivilegeEscalation: false
+---
+# ---------- Service: "backend:8000", load-balanced across the pods ----------
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  namespace: resume-agent
+  labels:
+    app: resume-agent
+    component: backend
+spec:
+  type: ClusterIP                # cluster-internal only (called by the frontend)
+  selector:
+    component: backend
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http

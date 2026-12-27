@@ -1,0 +1,36 @@
+# Scales the backend between 2 and 5 pods based on CPU
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: backend
+  namespace: resume-agent
+  labels:
+    app: resume-agent
+    component: backend
+spec:
+  scaleTargetRef:                 # what to scale
+    apiVersion: apps/v1
+    kind: Deployment
+    name: backend
+  minReplicas: 2                  # at least 2 for node-failure tolerance
+  maxReplicas: 5                  # cap for cost and OpenAI rate limits
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70  # scale up above 70% of the CPU request (250m)
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 0     # scale up immediately
+      policies:
+        - type: Pods
+          value: 2                      # at most 2 new pods per minute
+          periodSeconds: 60
+    scaleDown:
+      stabilizationWindowSeconds: 300   # wait 5 minutes before scaling down (avoids flapping)
+      policies:
+        - type: Pods
+          value: 1                      # remove one pod per minute
+          periodSeconds: 60

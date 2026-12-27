@@ -1,0 +1,26 @@
+# Entry point on kind: http://localhost/ -> frontend Service
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: resume-agent
+  namespace: resume-agent
+  labels:
+    app: resume-agent
+  annotations:
+    # bulk resume uploads: nginx defaults to a 1 MB body limit
+    nginx.ingress.kubernetes.io/proxy-body-size: "50m"
+    # Streamlit websockets and 1-2 minute agent replies outlive the default 60s timeout
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+spec:
+  ingressClassName: nginx          # controller that serves this Ingress (alb on EKS)
+  rules:
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  number: 8501
