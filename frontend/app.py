@@ -48,9 +48,10 @@ with st.sidebar:
 
     st.subheader("1. Job description")
     jd = st.file_uploader("JD (.md / .txt / .pdf)", type=["md", "txt", "pdf"], key="jd")
-    if jd and st.button("Upload JD"):
-        if api("POST", f"/sessions/{sid}/job-description", files={"file": (jd.name, jd.getvalue())}):
-            st.success("JD uploaded")
+    if jd and st.button("Upload JD") and api(
+        "POST", f"/sessions/{sid}/job-description", files={"file": (jd.name, jd.getvalue())}
+    ):
+        st.success("JD uploaded")
 
     st.subheader("2. Resumes")
     resumes = st.file_uploader("Resumes (bulk)", type=["pdf", "txt", "md"],
