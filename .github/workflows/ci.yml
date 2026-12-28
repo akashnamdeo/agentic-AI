@@ -7,9 +7,6 @@ on:
     pull_request:
         branches:
           - main
-    runs-on: ubuntu-latest
-
-
 jobs:
     frontend:
       runs-on: ubuntu-latest
