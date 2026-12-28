@@ -1,0 +1,24 @@
+name: CI
+
+on:
+    push:
+        branches:
+          - main
+    pull_request:
+        branches:
+          - main
+
+jobs:
+    frontend:
+      runs-on: ubuntu-latest
+      steps:
+        - name: Checkout code
+          uses: checkout@v7
+
+        - name: FrontEnd UV install
+          uses: astral-sh/setup-uv@v6
+
+        - name: Frontend lint
+          run: uvx ruff check frontend
+
+         
