@@ -3,6 +3,7 @@
 All endpoints are plain `def` (not async): boto3, psycopg and the agent are synchronous,
 so FastAPI runs them in its thread pool and the event loop never blocks.
 """
+
 import logging
 import re
 import threading
@@ -37,13 +38,14 @@ async def lifespan(app: FastAPI):
     _agent = build_agent(checkpointer=get_checkpointer())
     logger.info("API ready")
     yield
-    close_pool()                       # Shutdown: close DB connections cleanly
+    close_pool()  # Shutdown: close DB connections cleanly
 
 
 app = FastAPI(title="Resume Screening Agent", lifespan=lifespan)
 
 
 # ---------- helpers ----------
+
 
 def _sid(session_id: str) -> str:
     """session_id is used in S3 keys and as the thread_id, so only safe characters are allowed."""
@@ -63,6 +65,7 @@ def _config(session_id: str) -> dict:
 
 
 # ---------- health (K8s probes) ----------
+
 
 @app.get("/health")
 def health():
@@ -86,6 +89,7 @@ def ready():
 
 # ---------- sessions & uploads ----------
 
+
 @app.post("/sessions")
 def create_session():
     return {"session_id": uuid.uuid4().hex}
@@ -95,7 +99,9 @@ def create_session():
 def upload_jd(session_id: str, file: Annotated[UploadFile, File()]):
     sid = _sid(session_id)
     try:
-        path = workspace.save_job_description(sid, file.filename or "jd.txt", file.file.read())
+        path = workspace.save_job_description(
+            sid, file.filename or "jd.txt", file.file.read()
+        )
     except ValueError as e:
         raise HTTPException(400, str(e))
     return {"saved": path}
@@ -114,9 +120,11 @@ def upload_resumes(session_id: str, files: Annotated[list[UploadFile], File()]):
             results.append({"file": f.filename, "saved": path})
         except ValueError as e:
             results.append({"file": f.filename, "error": str(e)})
-    return {"results": results,
-            "saved": sum("saved" in r for r in results),
-            "failed": sum("error" in r for r in results)}
+    return {
+        "results": results,
+        "saved": sum("saved" in r for r in results),
+        "failed": sum("error" in r for r in results),
+    }
 
 
 @app.get("/sessions/{session_id}/files")
@@ -127,15 +135,19 @@ def list_files(session_id: str):
         has_jd = True
     except ValueError:
         has_jd = False
-    return {"job_description": has_jd,
-            **{folder: workspace.list_folder(sid, folder) for folder in workspace.FOLDERS}}
+    return {
+        "job_description": has_jd,
+        **{folder: workspace.list_folder(sid, folder) for folder in workspace.FOLDERS},
+    }
 
 
 @app.get("/sessions/{session_id}/drafts")
 def list_drafts(session_id: str):
     sid = _sid(session_id)
-    return [{"path": p, "text": workspace.read_text(sid, p)}
-            for p in workspace.list_folder(sid, "drafts")]
+    return [
+        {"path": p, "text": workspace.read_text(sid, p)}
+        for p in workspace.list_folder(sid, "drafts")
+    ]
 
 
 @app.get("/sessions/{session_id}/candidates")
@@ -144,6 +156,7 @@ def candidates(session_id: str):
 
 
 # ---------- chat ----------
+
 
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=2000)
@@ -162,9 +175,11 @@ def chat(session_id: str, req: ChatRequest):
         raise HTTPException(500, "the agent failed on this request, please try again")
     finally:
         lock.release()
-    return {"response": state["response"],
-            "plan": state.get("plan", []),
-            "steps": [{"step": s, "result": r} for s, r in state.get("past_steps", [])]}
+    return {
+        "response": state["response"],
+        "plan": state.get("plan", []),
+        "steps": [{"step": s, "result": r} for s, r in state.get("past_steps", [])],
+    }
 
 
 @app.get("/sessions/{session_id}/history")

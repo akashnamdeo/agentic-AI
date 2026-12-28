@@ -44,6 +44,11 @@ RESPONDER_SYSTEM = """You write the final answer to the recruiter, based only on
 # ---------- Input templates (run-time data) ----------
 
 PLANNER_INPUT = PromptTemplate.from_template(
-    "CONVERSATION SO FAR:\n{history}\n\nWORKSPACE SNAPSHOT:\n{snapshot}\n\nTASK:\n{task}")
-EXECUTOR_INPUT = PromptTemplate.from_template("COMPLETED STEPS:\n{completed}\n\nCURRENT STEP:\n{step}")
-RESPONDER_INPUT = PromptTemplate.from_template("TASK:\n{task}\n\nSTEP RESULTS:\n{results}")
+    "CONVERSATION SO FAR:\n{history}\n\nWORKSPACE SNAPSHOT:\n{snapshot}\n\nTASK:\n{task}"
+)
+EXECUTOR_INPUT = PromptTemplate.from_template(
+    "COMPLETED STEPS:\n{completed}\n\nCURRENT STEP:\n{step}"
+)
+RESPONDER_INPUT = PromptTemplate.from_template(
+    "TASK:\n{task}\n\nSTEP RESULTS:\n{results}"
+)

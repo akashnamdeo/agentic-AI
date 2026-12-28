@@ -64,7 +64,11 @@ def list_resumes(session_id: str) -> list[str]:
     prefix = f"sessions/{session_id}/text/"
     names = []
     # the paginator walks every page (one call returns at most 1000 keys)
-    for page in _client().get_paginator("list_objects_v2").paginate(Bucket=s.s3_bucket, Prefix=prefix):
+    for page in (
+        _client()
+        .get_paginator("list_objects_v2")
+        .paginate(Bucket=s.s3_bucket, Prefix=prefix)
+    ):
         for obj in page.get("Contents", []):
             names.append(PurePath(obj["Key"]).stem)
     return sorted(names)

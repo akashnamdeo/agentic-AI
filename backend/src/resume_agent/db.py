@@ -3,6 +3,7 @@
 The pool keeps a few connections open and reuses them (~1 ms instead of ~50-100 ms
 for a new connection). The tracker and the LangGraph checkpointer share it.
 """
+
 import atexit
 
 from psycopg.rows import dict_row
@@ -13,7 +14,7 @@ from resume_agent.config import get_settings
 _pool: ConnectionPool | None = None
 
 SCHEMA = [
-"""
+    """
 CREATE TABLE IF NOT EXISTS candidates (
     session_id       TEXT        NOT NULL,
     candidate_id     TEXT        NOT NULL,
@@ -31,8 +32,8 @@ CREATE TABLE IF NOT EXISTS candidates (
     UNIQUE (session_id, resume_file)
 )
 """,
-# one candidate name per session, case-insensitive
-"""
+    # one candidate name per session, case-insensitive
+    """
 CREATE UNIQUE INDEX IF NOT EXISTS candidates_session_name
     ON candidates (session_id, lower(name))
 """,
@@ -48,10 +49,16 @@ def get_pool() -> ConnectionPool:
             min_size=1,
             max_size=10,
             # autocommit + dict_row + prepare_threshold=0 are required by PostgresSaver
-            kwargs={"autocommit": True, "row_factory": dict_row, "prepare_threshold": 0},
+            kwargs={
+                "autocommit": True,
+                "row_factory": dict_row,
+                "prepare_threshold": 0,
+            },
             open=True,
         )
-        atexit.register(close_pool)   # close the pool on exit (avoids "couldn't stop thread" warnings)
+        atexit.register(
+            close_pool
+        )  # close the pool on exit (avoids "couldn't stop thread" warnings)
     return _pool
 
 
@@ -65,6 +72,7 @@ def init_db() -> None:
 
 def get_checkpointer():
     from langgraph.checkpoint.postgres import PostgresSaver
+
     return PostgresSaver(get_pool())
 
 

@@ -7,28 +7,35 @@ from resume_agent.config import get_settings
 
 # ---------- LLM helper ----------
 
+
 def _llm() -> ChatOpenAI:
     s = get_settings()
     return ChatOpenAI(
         model=s.openai_model,
         temperature=0,
         api_key=s.openai_api_key.get_secret_value(),
-        timeout=60,        # seconds per call
-        max_retries=2,     # retry twice on failure
+        timeout=60,  # seconds per call
+        max_retries=2,  # retry twice on failure
     )
 
 
 # ---------- 1. Parse the JD into structured fields (LLM) ----------
 
+
 class JobDescription(BaseModel):
     must_haves: list[str] = Field(
-        description="Required skills, exactly as written. Do NOT include the years-of-experience line.")
+        description="Required skills, exactly as written. Do NOT include the years-of-experience line."
+    )
     nice_to_haves: list[str] = Field(description="Optional skills, exactly as written")
-    min_years: int = Field(description="Minimum years of work experience, 0 if not stated")
+    min_years: int = Field(
+        description="Minimum years of work experience, 0 if not stated"
+    )
     must_have_points: int = Field(
-        description="Points for ONE must-have item, e.g. 14. Not the total.")
+        description="Points for ONE must-have item, e.g. 14. Not the total."
+    )
     nice_to_have_points: int = Field(
-        description="Points for ONE nice-to-have item, e.g. 6. Not the total.")
+        description="Points for ONE nice-to-have item, e.g. 6. Not the total."
+    )
 
 
 JD_PROMPT = """Read this job description and fill in the fields.
@@ -42,8 +49,12 @@ def parse_jd(jd_text: str) -> JobDescription:
     jd = structured.invoke(JD_PROMPT.format(jd=jd_text))
 
     # the points must add up to 100
-    must_items = len(jd.must_haves) + (1 if jd.min_years else 0)   # minimum years counts as a must-have
-    total = jd.must_have_points * must_items + jd.nice_to_have_points * len(jd.nice_to_haves)
+    must_items = len(jd.must_haves) + (
+        1 if jd.min_years else 0
+    )  # minimum years counts as a must-have
+    total = jd.must_have_points * must_items + jd.nice_to_have_points * len(
+        jd.nice_to_haves
+    )
     if total != 100:
         raise ValueError(f"JD scoring adds up to {total}, not 100. Parsed: {jd}")
     return jd
@@ -51,8 +62,10 @@ def parse_jd(jd_text: str) -> JobDescription:
 
 # ---------- 2. Extract facts from a resume (LLM) ----------
 
+
 class ResumeFacts(BaseModel):
     """Used by tests to build facts by hand. The agent uses _facts_model instead."""
+
     name: str
     email: str | None
     years_experience: int
@@ -67,10 +80,22 @@ def _facts_model(jd: JobDescription):
     return create_model(
         "ResumeFacts",
         name=(str, Field(description="Candidate's full name")),
-        email=(str | None, Field(description="Email address, or null if not in the resume")),
-        years_experience=(int, Field(description="Total years of work experience, 0 if not stated")),
-        must_haves_met=(list[MustItem], Field(description="Must-have items the resume clearly shows")),
-        nice_to_haves_met=(list[NiceItem], Field(description="Nice-to-have items the resume clearly shows")),
+        email=(
+            str | None,
+            Field(description="Email address, or null if not in the resume"),
+        ),
+        years_experience=(
+            int,
+            Field(description="Total years of work experience, 0 if not stated"),
+        ),
+        must_haves_met=(
+            list[MustItem],
+            Field(description="Must-have items the resume clearly shows"),
+        ),
+        nice_to_haves_met=(
+            list[NiceItem],
+            Field(description="Nice-to-have items the resume clearly shows"),
+        ),
     )
 
 
@@ -91,14 +116,17 @@ RESUME:
 
 def extract_facts(resume_text: str, jd: JobDescription):
     structured = _llm().with_structured_output(_facts_model(jd))
-    return structured.invoke(EXTRACT_PROMPT.format(
-        must=", ".join(jd.must_haves),
-        nice=", ".join(jd.nice_to_haves),
-        resume=resume_text,
-    ))
+    return structured.invoke(
+        EXTRACT_PROMPT.format(
+            must=", ".join(jd.must_haves),
+            nice=", ".join(jd.nice_to_haves),
+            resume=resume_text,
+        )
+    )
 
 
 # ---------- 3. Score (Python only) ----------
+
 
 def score(facts, jd: JobDescription) -> dict:
     # count only skills that exactly match the JD list
@@ -131,6 +159,7 @@ def score(facts, jd: JobDescription) -> dict:
 
 # ---------- 4. End to end ----------
 
+
 def screen_resume(resume_text: str, jd: JobDescription) -> dict:
-    facts = extract_facts(resume_text, jd)   # LLM
-    return score(facts, jd)                  # Python
+    facts = extract_facts(resume_text, jd)  # LLM
+    return score(facts, jd)  # Python

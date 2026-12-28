@@ -1,5 +1,6 @@
 """Streamlit UI. Talks only to the backend API, never to S3, Postgres or OpenAI directly,
 so the frontend container needs no secrets."""
+
 import os
 
 import pandas as pd
@@ -7,7 +8,7 @@ import requests
 import streamlit as st
 
 API = os.getenv("API_URL", "http://localhost:8000")
-CHAT_TIMEOUT = 300        # an agent run can take 1-2 minutes
+CHAT_TIMEOUT = 300  # an agent run can take 1-2 minutes
 
 st.set_page_config(page_title="Resume Screening Agent", page_icon="📄", layout="wide")
 
@@ -15,18 +16,25 @@ st.set_page_config(page_title="Resume Screening Agent", page_icon="📄", layout
 def api(method: str, path: str, **kwargs):
     """Call the backend; show errors on screen instead of crashing."""
     try:
-        r = requests.request(method, f"{API}{path}", timeout=kwargs.pop("timeout", 60), **kwargs)
+        r = requests.request(
+            method, f"{API}{path}", timeout=kwargs.pop("timeout", 60), **kwargs
+        )
     except requests.RequestException:
         st.error(f"Could not reach the backend at {API}. Is the API running?")
         st.stop()
     if r.status_code >= 400:
-        detail = r.json().get("detail", r.text) if r.headers.get("content-type", "").startswith("application/json") else r.text
+        detail = (
+            r.json().get("detail", r.text)
+            if r.headers.get("content-type", "").startswith("application/json")
+            else r.text
+        )
         st.error(f"{r.status_code}: {detail}")
         return None
     return r.json()
 
 
 # ---------- session ----------
+
 
 def new_session():
     st.session_state.sid = api("POST", "/sessions")["session_id"]
@@ -48,14 +56,24 @@ with st.sidebar:
 
     st.subheader("1. Job description")
     jd = st.file_uploader("JD (.md / .txt / .pdf)", type=["md", "txt", "pdf"], key="jd")
-    if jd and st.button("Upload JD") and api(
-        "POST", f"/sessions/{sid}/job-description", files={"file": (jd.name, jd.getvalue())}
+    if (
+        jd
+        and st.button("Upload JD")
+        and api(
+            "POST",
+            f"/sessions/{sid}/job-description",
+            files={"file": (jd.name, jd.getvalue())},
+        )
     ):
         st.success("JD uploaded")
 
     st.subheader("2. Resumes")
-    resumes = st.file_uploader("Resumes (bulk)", type=["pdf", "txt", "md"],
-                               accept_multiple_files=True, key="resumes")
+    resumes = st.file_uploader(
+        "Resumes (bulk)",
+        type=["pdf", "txt", "md"],
+        accept_multiple_files=True,
+        key="resumes",
+    )
     if resumes and st.button(f"Upload {len(resumes)} resume(s)"):
         files = [("files", (f.name, f.getvalue())) for f in resumes]
         res = api("POST", f"/sessions/{sid}/resumes", files=files, timeout=120)
@@ -80,9 +98,13 @@ st.title("📄 Resume Screening Agent")
 chat_tab, cand_tab, draft_tab = st.tabs(["💬 Chat", "📊 Candidates", "✉️ Drafts"])
 
 with chat_tab:
-    if not st.session_state.messages:          # after a page reload, load the history from Postgres
+    # after a page reload, load the history from Postgres
+    if not st.session_state.messages:
         for h in api("GET", f"/sessions/{sid}/history") or []:
-            st.session_state.messages += [("user", h["user"]), ("assistant", h["assistant"])]
+            st.session_state.messages += [
+                ("user", h["user"]),
+                ("assistant", h["assistant"]),
+            ]
 
     for role, text in st.session_state.messages:
         with st.chat_message(role):
@@ -94,7 +116,12 @@ with chat_tab:
             st.markdown(prompt)
         with st.chat_message("assistant"):
             with st.spinner("The agent is working... (this can take 1-2 minutes)"):
-                res = api("POST", f"/sessions/{sid}/chat", json={"message": prompt}, timeout=CHAT_TIMEOUT)
+                res = api(
+                    "POST",
+                    f"/sessions/{sid}/chat",
+                    json={"message": prompt},
+                    timeout=CHAT_TIMEOUT,
+                )
             if res:
                 st.markdown(res["response"])
                 st.session_state.messages.append(("assistant", res["response"]))
@@ -107,11 +134,26 @@ with cand_tab:
     rows = api("GET", f"/sessions/{sid}/candidates") or []
     if rows:
         df = pd.DataFrame(rows)
-        st.dataframe(df[["candidate_id", "name", "fit_score", "decision", "years_experience",
-                         "must_haves_met", "nice_to_haves", "email"]],
-                     use_container_width=True, hide_index=True)
+        st.dataframe(
+            df[
+                [
+                    "candidate_id",
+                    "name",
+                    "fit_score",
+                    "decision",
+                    "years_experience",
+                    "must_haves_met",
+                    "nice_to_haves",
+                    "email",
+                ]
+            ],
+            use_container_width=True,
+            hide_index=True,
+        )
     else:
-        st.info("No candidates yet. Upload resumes, then ask the agent to 'Screen all resumes'.")
+        st.info(
+            "No candidates yet. Upload resumes, then ask the agent to 'Screen all resumes'."
+        )
 
 with draft_tab:
     drafts = api("GET", f"/sessions/{sid}/drafts") or []

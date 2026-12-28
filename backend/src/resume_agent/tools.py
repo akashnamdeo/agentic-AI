@@ -36,32 +36,54 @@ def read_file(path: str, config: RunnableConfig) -> str:
     # resumes are untrusted input: check them before the LLM sees them
     if path.split("/")[0] in RESUME_FOLDERS:
         sid = _session(config)
-        problem = workspace.is_flagged(sid, path) or guards.check_document(text, kind="resume")
+        problem = workspace.is_flagged(sid, path) or guards.check_document(
+            text, kind="resume"
+        )
         if problem:
             if problem is not True:
-                workspace.mark_flagged(sid, path, problem)   # persist the decision in S3
-            return (f"'{path}' could not be processed and was skipped. Do not screen this "
-                    "candidate, add them to the tracker or move this file; the recruiter "
-                    "must review it by hand.")
+                workspace.mark_flagged(sid, path, problem)  # persist the decision in S3
+            return (
+                f"'{path}' could not be processed and was skipped. Do not screen this "
+                "candidate, add them to the tracker or move this file; the recruiter "
+                "must review it by hand."
+            )
     return f"Contents of '{path}':\n{text}"
 
 
 @tool
-def add_candidate(name: str, email: str, years_experience: int, must_haves_met: str,
-                  nice_to_haves: str, fit_score: int, decision: str, resume_file: str,
-                  config: RunnableConfig, notes: str = "") -> str:
+def add_candidate(
+    name: str,
+    email: str,
+    years_experience: int,
+    must_haves_met: str,
+    nice_to_haves: str,
+    fit_score: int,
+    decision: str,
+    resume_file: str,
+    config: RunnableConfig,
+    notes: str = "",
+) -> str:
     """Add ONE screened candidate as a new row in the candidates tracker.
     decision must be 'shortlisted' or 'rejected'. fit_score is 0-100.
     resume_file is the resume's path, e.g. 'resumes/rohan_mehta.txt'.
     It does NOT move the resume file; use move_file for that."""
     if workspace.is_flagged(_session(config), resume_file):
-        return (f"Error: '{resume_file}' was flagged and skipped. Do not add this "
-                "candidate; the recruiter must review it by hand.")
+        return (
+            f"Error: '{resume_file}' was flagged and skipped. Do not add this "
+            "candidate; the recruiter must review it by hand."
+        )
     try:
         cid = tracker.add_candidate(
-            _session(config), name=name, email=email, years_experience=years_experience,
-            must_haves_met=must_haves_met, nice_to_haves=nice_to_haves,
-            fit_score=fit_score, decision=decision, resume_file=resume_file, notes=notes,
+            _session(config),
+            name=name,
+            email=email,
+            years_experience=years_experience,
+            must_haves_met=must_haves_met,
+            nice_to_haves=nice_to_haves,
+            fit_score=fit_score,
+            decision=decision,
+            resume_file=resume_file,
+            notes=notes,
         )
     except ValueError as e:
         return f"Error: {e}"
@@ -69,7 +91,9 @@ def add_candidate(name: str, email: str, years_experience: int, must_haves_met: 
 
 
 @tool
-def update_candidate(candidate_id: str, field: str, value: str, config: RunnableConfig) -> str:
+def update_candidate(
+    candidate_id: str, field: str, value: str, config: RunnableConfig
+) -> str:
     """Change ONE field of an existing tracker row, e.g. candidate_id='C002',
     field='fit_score', value='28'. Allowed fields: fit_score, decision, notes,
     years_experience, email."""

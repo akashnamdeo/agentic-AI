@@ -1,13 +1,24 @@
 """Candidates tracker backed by a Postgres table.
 The function signatures match the earlier in-memory version, so callers did not change."""
+
 from psycopg import errors, sql
 
 from resume_agent.db import get_pool
 
 DECISIONS = ("shortlisted", "rejected")
 UPDATABLE = {"fit_score", "decision", "notes", "years_experience", "email"}
-COLUMNS = ("candidate_id", "name", "email", "years_experience", "must_haves_met",
-           "nice_to_haves", "fit_score", "decision", "resume_file", "notes")
+COLUMNS = (
+    "candidate_id",
+    "name",
+    "email",
+    "years_experience",
+    "must_haves_met",
+    "nice_to_haves",
+    "fit_score",
+    "decision",
+    "resume_file",
+    "notes",
+)
 
 
 def _check(field: str, value):
@@ -36,9 +47,19 @@ def read_tracker(session_id: str) -> list[dict]:
     return [dict(r) for r in rows]
 
 
-def add_candidate(session_id: str, *, name: str, email: str, years_experience: int,
-                  must_haves_met: str, nice_to_haves: str, fit_score: int,
-                  decision: str, resume_file: str, notes: str = "") -> str:
+def add_candidate(
+    session_id: str,
+    *,
+    name: str,
+    email: str,
+    years_experience: int,
+    must_haves_met: str,
+    nice_to_haves: str,
+    fit_score: int,
+    decision: str,
+    resume_file: str,
+    notes: str = "",
+) -> str:
     row = {
         "name": name.strip(),
         "email": email,
@@ -60,11 +81,14 @@ def add_candidate(session_id: str, *, name: str, email: str, years_experience: i
             (session_id, row["name"], resume_file),
         ).fetchone()
         if dup:
-            raise ValueError(f"{name} is already in the tracker as {dup['candidate_id']}")
+            raise ValueError(
+                f"{name} is already in the tracker as {dup['candidate_id']}"
+            )
 
         n = conn.execute(
             "SELECT COALESCE(MAX(substring(candidate_id FROM 2)::int), 0) + 1 AS n "
-            "FROM candidates WHERE session_id = %s", (session_id,),
+            "FROM candidates WHERE session_id = %s",
+            (session_id,),
         ).fetchone()["n"]
         candidate_id = f"C{n:03d}"
         try:
@@ -76,7 +100,7 @@ def add_candidate(session_id: str, *, name: str, email: str, years_experience: i
                 "%(resume_file)s, %(notes)s)",
                 {"session_id": session_id, "candidate_id": candidate_id, **row},
             )
-        except errors.UniqueViolation as e:          # DB constraint as a backstop
+        except errors.UniqueViolation as e:  # DB constraint as a backstop
             raise ValueError(f"{name} is already in the tracker") from e
     return candidate_id
 
@@ -86,8 +110,9 @@ def update_candidate(session_id: str, candidate_id: str, field: str, value) -> N
         raise ValueError(f"'{field}' cannot be changed; allowed: {sorted(UPDATABLE)}")
     value = _check(field, value)
     # A column name cannot be a %s parameter; sql.Identifier quotes it safely
-    query = sql.SQL("UPDATE candidates SET {} = %s WHERE session_id = %s AND candidate_id = %s"
-                    ).format(sql.Identifier(field))
+    query = sql.SQL(
+        "UPDATE candidates SET {} = %s WHERE session_id = %s AND candidate_id = %s"
+    ).format(sql.Identifier(field))
     with get_pool().connection() as conn:
         cur = conn.execute(query, (value, session_id, candidate_id))
     if cur.rowcount == 0:
@@ -101,6 +126,8 @@ def tracker_snapshot(session_id: str) -> str:
         return "candidates tracker: empty"
     lines = [f"candidates tracker ({len(rows)}):"]
     for r in rows:
-        lines.append(f"  {r['candidate_id']} | {r['name']} | score {r['fit_score']} | "
-                     f"{r['decision']} | {r['resume_file']}")
+        lines.append(
+            f"  {r['candidate_id']} | {r['name']} | score {r['fit_score']} | "
+            f"{r['decision']} | {r['resume_file']}"
+        )
     return "\n".join(lines)

@@ -2,9 +2,11 @@ from resume_agent import workspace as ws
 
 S = "test2"
 
+
 def upload(path, save_fn):
     with open(path, "rb") as f:
         return save_fn(S, path.split("/")[-1], f.read())
+
 
 print("JD:", upload("../sample_data/job_description.md", ws.save_job_description))
 print("Resume:", upload("../sample_data/rohan_mehta.txt", ws.save_resume))
@@ -18,7 +20,9 @@ print(ws.read_text(S, "resumes/karan_shah.txt")[:40])
 
 print("\n--- move + draft ---")
 print("Moved to:", ws.move(S, "resumes/karan_shah.txt", "rejected"))
-print("Draft:", ws.write_draft(S, "rohan.mehta@example.com", "Interview", "Hi Rohan, ..."))
+print(
+    "Draft:", ws.write_draft(S, "rohan.mehta@example.com", "Interview", "Hi Rohan, ...")
+)
 
 print("\n--- snapshot after ---")
 print(ws.snapshot(S))

@@ -55,6 +55,7 @@ def _to_text(filename: str, data: bytes) -> str:
 
 # ---------- Uploads (used by the API) ----------
 
+
 def save_resume(session_id: str, filename: str, data: bytes) -> str:
     name = _safe_filename(filename)
     text = _to_text(name, data)
@@ -62,24 +63,31 @@ def save_resume(session_id: str, filename: str, data: bytes) -> str:
     s3 = _s3()
     # the original file goes to raw/, outside the folders the agent can touch
     s3.put_object(Bucket=_bucket(), Key=f"sessions/{session_id}/raw/{name}", Body=data)
-    s3.put_object(Bucket=_bucket(), Key=_key(session_id, path), Body=text.encode("utf-8"))
+    s3.put_object(
+        Bucket=_bucket(), Key=_key(session_id, path), Body=text.encode("utf-8")
+    )
     return path
 
 
 def save_job_description(session_id: str, filename: str, data: bytes) -> str:
     text = _to_text(_safe_filename(filename), data)
-    _s3().put_object(Bucket=_bucket(), Key=_key(session_id, JD_FILE), Body=text.encode("utf-8"))
+    _s3().put_object(
+        Bucket=_bucket(), Key=_key(session_id, JD_FILE), Body=text.encode("utf-8")
+    )
     return JD_FILE
 
 
 # ---------- Used by the agent's tools ----------
+
 
 def list_folder(session_id: str, folder: str) -> list[str]:
     if folder not in FOLDERS:
         raise ValueError(f"unknown folder '{folder}', use one of {FOLDERS}")
     prefix = f"sessions/{session_id}/{folder}/"
     paths = []
-    for page in _s3().get_paginator("list_objects_v2").paginate(Bucket=_bucket(), Prefix=prefix):
+    for page in (
+        _s3().get_paginator("list_objects_v2").paginate(Bucket=_bucket(), Prefix=prefix)
+    ):
         for obj in page.get("Contents", []):
             paths.append(f"{folder}/{PurePosixPath(obj['Key']).name}")
     return sorted(paths)
@@ -113,19 +121,20 @@ def move(session_id: str, source: str, dest_folder: str) -> str:
     dest = f"{dest_folder}/{PurePosixPath(source).name}"
     src_key, dest_key = _key(session_id, source), _key(session_id, dest)
 
-    if src_key == dest_key:                      # shortlisted -> shortlisted
+    if src_key == dest_key:  # shortlisted -> shortlisted
         if not _exists(src_key):
             raise ValueError(f"'{source}' not found")
-        return dest                              # already there: nothing to do
+        return dest  # already there: nothing to do
     if not _exists(src_key):
         if _exists(dest_key):
-            return dest                          # already moved
+            return dest  # already moved
         raise ValueError(f"'{source}' not found")
 
     s3 = _s3()
-    s3.copy_object(Bucket=_bucket(), Key=dest_key,
-                   CopySource={"Bucket": _bucket(), "Key": src_key})
-    if not _exists(dest_key):                    # copy not confirmed: leave the source alone
+    s3.copy_object(
+        Bucket=_bucket(), Key=dest_key, CopySource={"Bucket": _bucket(), "Key": src_key}
+    )
+    if not _exists(dest_key):  # copy not confirmed: leave the source alone
         raise ValueError(f"could not copy '{source}', nothing was changed")
     s3.delete_object(Bucket=_bucket(), Key=src_key)
     return dest
@@ -134,13 +143,18 @@ def move(session_id: str, source: str, dest_folder: str) -> str:
 # ---------- Flagged resumes (blocked by the document guard) ----------
 # Flags are keyed by file name, not folder, so they survive a move.
 
+
 def _flag_key(session_id: str, path: str) -> str:
     return f"sessions/{session_id}/flagged/{PurePosixPath(path).name}"
 
 
 def mark_flagged(session_id: str, path: str, reason: str) -> None:
-    _s3().put_object(Bucket=_bucket(), Key=_flag_key(session_id, path),
-                     Body=reason.encode("utf-8"), ContentType="text/plain")
+    _s3().put_object(
+        Bucket=_bucket(),
+        Key=_flag_key(session_id, path),
+        Body=reason.encode("utf-8"),
+        ContentType="text/plain",
+    )
 
 
 def is_flagged(session_id: str, path: str) -> bool:
@@ -151,7 +165,9 @@ def write_draft(session_id: str, to: str, subject: str, body: str) -> str:
     slug = re.sub(r"[^a-z0-9]+", "_", to.lower()).strip("_") or "draft"
     path = f"drafts/{slug}.txt"
     content = f"To: {to}\nSubject: {subject}\n\n{body}\n"
-    _s3().put_object(Bucket=_bucket(), Key=_key(session_id, path), Body=content.encode("utf-8"))
+    _s3().put_object(
+        Bucket=_bucket(), Key=_key(session_id, path), Body=content.encode("utf-8")
+    )
     return path
 
 

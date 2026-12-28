@@ -9,4 +9,10 @@ print(PLANNER_SYSTEM.format(tool_list=TOOL_LIST))
 
 snapshot = workspace.snapshot(S) + "\n" + tracker.tracker_snapshot(S)
 print("\n===== PLANNER INPUT =====")
-print(PLANNER_INPUT.format(history="none (this is the first message)", snapshot=snapshot, task="Screen all resumes against the job description"))
+print(
+    PLANNER_INPUT.format(
+        history="none (this is the first message)",
+        snapshot=snapshot,
+        task="Screen all resumes against the job description",
+    )
+)

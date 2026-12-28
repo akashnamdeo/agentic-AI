@@ -6,14 +6,16 @@ from resume_agent.agent import build_agent, run_agent
 from resume_agent.db import get_checkpointer, init_db
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
-logging.getLogger("httpx").setLevel(logging.WARNING)      # silence per-request HTTP logs
+logging.getLogger("httpx").setLevel(logging.WARNING)  # silence per-request HTTP logs
 
 S = f"run-{int(time.time())}"
 print("Session:", S)
 
+
 def upload(name, save_fn):
     with open(f"../sample_data/{name}", "rb") as f:
         save_fn(S, name, f.read())
+
 
 upload("job_description.md", workspace.save_job_description)
 for r in ["rohan_mehta.txt", "karan_shah.txt", "neha_gupta.txt"]:
@@ -35,7 +37,9 @@ print(workspace.snapshot(S))
 print(tracker.tracker_snapshot(S))
 
 print("\n===== FOLLOW-UP (memory test) =====")
-follow = run_agent(agent, S, "Draft an interview invite email for each shortlisted candidate")
+follow = run_agent(
+    agent, S, "Draft an interview invite email for each shortlisted candidate"
+)
 print(follow["response"])
 print(workspace.snapshot(S))
 
