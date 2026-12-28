@@ -15,7 +15,7 @@ try:
 except ValueError as e:
     print("Expected on 2nd run ->", e)
 
-for bad in [dict(fit_score=150), dict(decision="maybe")]:
+for bad in [{"fit_score": 150}, {"decision": "maybe"}]:
     try:
         tracker.add_candidate(S, name="Test Bad", email="", years_experience=1, must_haves_met="",
                               nice_to_haves="", resume_file="resumes/bad.txt",

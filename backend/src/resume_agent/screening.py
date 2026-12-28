@@ -5,7 +5,6 @@ from pydantic import BaseModel, Field, create_model
 
 from resume_agent.config import get_settings
 
-
 # ---------- LLM helper ----------
 
 def _llm() -> ChatOpenAI:

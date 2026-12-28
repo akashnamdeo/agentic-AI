@@ -8,6 +8,7 @@ import re
 import threading
 import uuid
 from contextlib import asynccontextmanager
+from typing import Annotated
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from pydantic import BaseModel, Field
@@ -77,7 +78,7 @@ def ready():
         with get_pool().connection() as conn:
             conn.execute("SELECT 1")
         workspace._s3().head_bucket(Bucket=workspace._bucket())
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - any DB/S3 failure means "not ready"
         logger.warning("Not ready: %s", e)
         raise HTTPException(503, "not ready")
     return {"status": "ready"}
@@ -91,7 +92,7 @@ def create_session():
 
 
 @app.post("/sessions/{session_id}/job-description")
-def upload_jd(session_id: str, file: UploadFile = File(...)):
+def upload_jd(session_id: str, file: Annotated[UploadFile, File()]):
     sid = _sid(session_id)
     try:
         path = workspace.save_job_description(sid, file.filename or "jd.txt", file.file.read())
@@ -101,7 +102,7 @@ def upload_jd(session_id: str, file: UploadFile = File(...)):
 
 
 @app.post("/sessions/{session_id}/resumes")
-def upload_resumes(session_id: str, files: list[UploadFile] = File(...)):
+def upload_resumes(session_id: str, files: Annotated[list[UploadFile], File()]):
     """Bulk upload. A bad file does not stop the others: each file gets its own result."""
     sid = _sid(session_id)
     if len(files) > MAX_RESUMES_PER_UPLOAD:

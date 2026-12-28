@@ -32,7 +32,7 @@ def check_task(task: str) -> str | None:
     """None = allowed. Otherwise the reason to block (for logs only)."""
     try:
         r = _llm().with_structured_output(TaskCheck).invoke(TASK_PROMPT.format(task=task))
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - fail closed on any LLM error
         logger.error("Task guard failed: %s", e)
         return f"task guard could not run: {e}"          # fail closed
     if r.jailbreak or r.off_topic or r.discriminatory:
@@ -69,7 +69,7 @@ def check_document(text: str, kind: str = "resume") -> str | None:
     try:
         r = _llm().with_structured_output(DocumentCheck).invoke(
             DOC_PROMPT.format(kind=kind, text=text[:8000]))
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - fail closed on any LLM error
         logger.error("Document guard failed: %s", e)
         return f"document guard could not run: {e}"      # fail closed
     if r.has_injection:
