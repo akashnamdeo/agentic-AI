@@ -1,0 +1,6 @@
+apiVersion: v2
+name: resume-agent
+description: Resume screening agent (FastAPI + LangGraph backend, Streamlit UI, Postgres)
+type: application
+version: 0.1.0
+appVersion: "v1"  

@@ -1,0 +1,50 @@
+config:
+  openaiModel: gpt-4o-mini
+  awsRegion: ap-south-1
+  s3Bucket: agettic-ai
+  maxUploadMb: "5"
+
+secrets:
+  awsSecretName: advanced-rag/app-secrets
+  refreshInterval: 1h
+  auth: irsa              # irsa (EKS) or keys (kind, uses the aws-creds secret)
+
+postgres:
+  image: postgres:16
+  storage: 1Gi
+  storageClass: ""        # empty = cluster default
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { memory: 512Mi }
+
+backend:
+  image:
+    repository: resume-backend
+    tag: ""               # empty = Chart appVersion
+    pullPolicy: IfNotPresent
+  replicas: 2             # used only when hpa.enabled is false
+  serviceAccountName: default
+  useAwsCreds: false      # kind only
+  resources:
+    requests: { cpu: 250m, memory: 512Mi }
+    limits: { memory: 1Gi }
+  hpa:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 5
+    targetCPU: 70
+
+frontend:
+  image:
+    repository: resume-frontend
+    tag: ""
+    pullPolicy: IfNotPresent
+  replicas: 1             # Streamlit keeps sessions in pod memory
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { memory: 512Mi }
+
+ingress:
+  enabled: true
+  className: alb
+  annotations: {}

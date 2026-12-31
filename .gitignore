@@ -25,3 +25,4 @@ aws-load-balancer-controller/
 .idea/
 .DS_Store
 Thumbs.db
+rendered.yaml

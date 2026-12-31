@@ -1,0 +1,89 @@
+# Deployment: FastAPI backend. AWS access (S3) through IRSA, no static keys.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  labels:
+    {{- include "resume-agent.labels" . | nindent 4 }}
+    component: backend
+spec:
+  {{- if not .Values.backend.hpa.enabled }}
+  replicas: {{ .Values.backend.replicas }}
+  {{- end }}
+  selector:
+    matchLabels:
+      component: backend
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0          # never remove an old pod before a new one is ready
+      maxSurge: 1                # one extra pod during a rollout
+  template:
+    metadata:
+      labels:
+        {{- include "resume-agent.labels" . | nindent 8 }}
+        component: backend
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+    spec:
+      serviceAccountName: {{ .Values.backend.serviceAccountName }}
+      affinity:
+        podAntiAffinity:         # spread pods across nodes so one node failure does not take the app down
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    component: backend
+      containers:
+        - name: backend
+          image: "{{ .Values.backend.image.repository }}:{{ .Values.backend.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.backend.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: app-config         # OPENAI_MODEL, AWS_REGION, S3_BUCKET, MAX_UPLOAD_MB
+            - secretRef:
+                name: app-secrets        # OPENAI_API_KEY, DATABASE_URL (ESO -> AWS)
+          readinessProbe:                # traffic only when Postgres and S3 are reachable
+            httpGet:
+              path: /ready
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:                 # process alive? (no DB check, or a DB outage would restart every pod)
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            {{- toYaml .Values.backend.resources | nindent 12 }}
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000              # the Dockerfile's app user (UID 1000)
+            allowPrivilegeEscalation: false
+---
+# Service: "backend:8000", load-balanced across the backend pods
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  labels:
+    {{- include "resume-agent.labels" . | nindent 4 }}
+    component: backend
+spec:
+  type: ClusterIP                # cluster-internal only (called by the frontend)
+  selector:
+    component: backend
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http

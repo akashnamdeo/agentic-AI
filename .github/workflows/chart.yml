@@ -1,0 +1,47 @@
+name: Chart
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "charts/**"
+      - ".github/workflows/chart.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "charts/**"
+      - ".github/workflows/chart.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: chart-check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Install Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: v3.16.4
+
+      - name: Helm lint
+        run: helm lint charts/resume-agent -f charts/resume-agent/values-eks.yaml --strict
+
+      - name: Render chart
+        run: |
+          helm template resume charts/resume-agent \
+            -f charts/resume-agent/values-eks.yaml -n resume-agent > "$RUNNER_TEMP/rendered.yaml"
+
+      - name: Schema check (kubeconform)
+        run: |
+          docker run --rm -v "$RUNNER_TEMP:/work" ghcr.io/yannh/kubeconform:v0.6.7 \
+            -strict -summary -ignore-missing-schemas /work/rendered.yaml
+
+      - name: Best practices (kube-linter)
+        run: |
+          docker run --rm -v "$PWD:/repo" stackrox/kube-linter:v0.7.6 \
+            lint /repo/charts/resume-agent --values /repo/charts/resume-agent/values-eks.yaml

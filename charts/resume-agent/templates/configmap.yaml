@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+  labels:
+    {{- include "resume-agent.labels" . | nindent 4 }}
+data:
+  OPENAI_MODEL: {{ .Values.config.openaiModel | quote }}
+  AWS_REGION: {{ .Values.config.awsRegion | quote }}
+  S3_BUCKET: {{ .Values.config.s3Bucket | quote }}
+  MAX_UPLOAD_MB: {{ .Values.config.maxUploadMb | quote }}

@@ -1,0 +1,29 @@
+name: K8s
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "k8s/**"
+      - ".github/workflows/k8s.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "k8s/**"
+      - ".github/workflows/k8s.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: k8s-lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: kube-linter
+        run: |
+          docker run --rm -v "$PWD:/repo" stackrox/kube-linter:v0.7.6 \
+            lint --config /repo/.kube-linter.yaml /repo/k8s

@@ -1,0 +1,19 @@
+backend:
+  image:
+    repository: 200355556897.dkr.ecr.ap-south-1.amazonaws.com/resume-backend
+  serviceAccountName: backend          # IRSA role for S3 (created by eksctl)
+
+frontend:
+  image:
+    repository: 200355556897.dkr.ecr.ap-south-1.amazonaws.com/resume-frontend
+
+postgres:
+  storageClass: gp3
+
+ingress:
+  className: alb
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/healthcheck-path: /_stcore/health
+    alb.ingress.kubernetes.io/load-balancer-attributes: idle_timeout.timeout_seconds=3600
